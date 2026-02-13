@@ -14,12 +14,24 @@ import { ShareNext } from "@/share/share-next"
 import { Snapshot } from "../snapshot"
 import { Truncate } from "../tool/truncation"
 
+const state = Instance.state(
+  () => {
+    const subscriptions: Array<() => void> = []
+    return { subscriptions }
+  },
+  async (s) => {
+    for (const unsub of s.subscriptions) {
+      unsub()
+    }
+  },
+)
+
 export async function InstanceBootstrap() {
   Log.Default.info("bootstrapping", { directory: Instance.directory })
   await Plugin.init()
   Share.init()
   ShareNext.init()
-  Format.init()
+  await Format.init()
   await LSP.init()
   FileWatcher.init()
   File.init()
@@ -27,9 +39,12 @@ export async function InstanceBootstrap() {
   Snapshot.init()
   Truncate.init()
 
-  Bus.subscribe(Command.Event.Executed, async (payload) => {
-    if (payload.properties.name === Command.Default.INIT) {
-      await Project.setInitialized(Instance.project.id)
-    }
-  })
+  const s = state()
+  s.subscriptions.push(
+    Bus.subscribe(Command.Event.Executed, async (payload) => {
+      if (payload.properties.name === Command.Default.INIT) {
+        await Project.setInitialized(Instance.project.id)
+      }
+    }),
+  )
 }
